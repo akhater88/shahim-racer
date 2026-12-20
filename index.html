@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0b16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="artifact-thumbnail" href="thumb.jpg">
+  <title>Shahim Rush</title>
+  <meta name="claude:search" content="A 3D arcade racing game in the browser. Pick one of six worlds (a sunny palm beach, a neon moon highway, an underwater coral track, a rainy neon night city, a red-rock desert canyon, snowy mountain peaks), then race five AI rivals over three laps, steering, braking and drifting for boosts to finish first, second or third. Glossy low-poly visuals with bloom, boost pads, drift boosts and touch controls for phones." />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="speedlines"></div>
+  <div id="vignette"></div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-tl glass">
+      <div class="col"><div class="lbl">POS</div><div class="big pos"><span id="pos">6</span><small>/<span id="posn">6</span></small></div></div>
+      <div class="col"><div class="lbl">LAP</div><div class="big"><span id="lap">1</span><small>/<span id="laps">3</span></small></div></div>
+    </div>
+    <div id="board" class="board glass"></div>
+    <div class="hud-tc glass">
+      <div class="lbl">TIME</div><div class="mono big" id="time">0:00.000</div>
+      <div class="split mono" id="split"></div>
+    </div>
+    <div class="hud-tr glass">
+      <div class="row"><span class="lbl">LAP</span><span class="mono" id="laptime">0:00.000</span></div>
+      <div class="row"><span class="lbl">BEST</span><span class="mono" id="bestlap">--:--.---</span></div>
+    </div>
+    <button id="pauseBtn" class="icon-btn glass" aria-label="Pause">❚❚</button>
+    <div class="hud-bc">
+      <div class="speed"><span id="gear" class="gear">N</span><span id="speed" class="mono">0</span><small>KM/H</small></div>
+      <div class="rpm"><div id="rpmbar"></div><span id="rpmtxt" class="mono">1000 RPM</span></div>
+      <div class="bar"><div id="speedbar"></div></div>
+      <div class="driftwrap"><div id="driftbar"></div></div>
+      <div id="tires" class="tires"><span>TIRES</span><i><b id="tirebar"></b></i><em id="tirepct" class="mono">100%</em></div>
+    </div>
+    <div id="toast"></div>
+    <div id="pitmsg" class="pitmsg hidden">PIT STOP</div>
+    <div id="countdown"></div>
+  </div>
+
+  <div id="touch" class="hidden">
+    <div class="tl">
+      <button data-touch="left" class="tbtn" aria-label="Steer left">◀</button>
+      <button data-touch="right" class="tbtn" aria-label="Steer right">▶</button>
+    </div>
+    <div class="tr">
+      <button data-touch="brake" class="tbtn small" aria-label="Brake">BRAKE</button>
+      <button data-touch="drift" class="tbtn drift" aria-label="Drift">DRIFT</button>
+      <button data-touch="gas" class="tbtn gas" aria-label="Gas">GAS</button>
+    </div>
+  </div>
+
+  <div id="login" class="screen hidden">
+    <div class="login glass">
+      <div class="logo"><span>SHAHIM RUSH</span><em>ARCADE RACING</em></div>
+      <label class="nick"><span>YOUR NAME</span><input id="nickIn" maxlength="14" placeholder="Driver name" autocomplete="nickname" /></label>
+      <div id="emailBox" class="emailbox hidden">
+        <label class="nick"><span>EMAIL</span><input id="emailIn" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" /></label>
+        <label class="nick hidden" id="codeRow"><span>CODE FROM YOUR EMAIL</span><input id="codeIn" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" /></label>
+      </div>
+      <button id="signInBtn" class="cta">SIGN IN</button>
+      <div id="signNote" class="signnote">Uses your Claude account. Your cars, garage and best times are saved to your account and follow you to any device.</div>
+      <div class="or"><i></i><span>OR</span><i></i></div>
+      <button id="guestBtn" class="ghost-btn big">PLAY AS GUEST</button>
+      <div class="signnote">Guest progress stays on this device only.</div>
+    </div>
+  </div>
+
+  <div id="menu" class="screen">
+    <div id="who" class="who"><span id="whoName"></span><em id="whoMode"></em><button id="switchBtn">SWITCH</button></div>
+    <div class="menu-inner">
+      <div class="logo"><span id="brandTitle">SHAHIM RUSH</span><em>ARCADE RACING</em></div>
+      <div class="sect">CHOOSE YOUR CAR · 11 CARS</div>
+      <div class="carsWrap"><button id="carsL" class="carsArrow l" aria-label="Previous cars">‹</button><div id="cars" class="cars"></div><button id="carsR" class="carsArrow r" aria-label="More cars">›</button></div>
+      <div id="garage" class="garage"></div>
+      <div class="sect">CHOOSE A TRACK</div>
+      <div id="worlds" class="worlds"></div>
+      <button id="startBtn" class="cta">START RACE</button>
+      <div class="opts">
+        <label class="toggle"><input type="checkbox" id="autoGas" /> <span>Auto-accelerate</span></label>
+        <label class="toggle"><input type="checkbox" id="muteChk" /> <span>Mute</span></label>
+        <label class="toggle"><input type="checkbox" id="ghostChk" checked /> <span>Ghost</span></label>
+      </div>
+      <div class="help" id="help">
+        <span><kbd>←</kbd><kbd>→</kbd> steer</span><span><kbd>↑</kbd> gas</span><span><kbd>↓</kbd> brake</span><span><kbd>Space</kbd> hold to drift, release to boost</span><span>Pull into the yellow PIT lane below 110 km/h to change tires</span><span><kbd>Esc</kbd> pause</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="pause" class="screen hidden">
+    <div class="panel glass">
+      <h2>PAUSED</h2>
+      <button class="cta" id="resumeBtn">RESUME</button>
+      <button class="ghost-btn" id="restartBtn">RESTART</button>
+      <button class="ghost-btn" id="quitBtn">WORLDS</button>
+    </div>
+  </div>
+
+  <div id="results" class="screen hidden">
+    <div class="panel glass">
+      <div id="recordBadge" class="badge hidden">NEW RECORD</div>
+      <div id="resPlace" class="place">1ST PLACE</div>
+      <h2 id="resWorld">FINISH</h2>
+      <div class="restime mono" id="resTotal">0:00.000</div>
+      <div class="reslaps" id="resLaps"></div>
+      <div class="resbest" id="resBest"></div>
+      <div class="standings" id="resStand"></div>
+      <button class="cta" id="againBtn">RACE AGAIN</button>
+      <button class="ghost-btn" id="worldsBtn">WORLDS</button>
+    </div>
+  </div>
+
+  <div id="loading" class="screen"><div class="spinner"></div><div id="loadingText">Loading…</div></div>
+  <div id="rotate" class="hidden">Rotate your phone for the best view ↻</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

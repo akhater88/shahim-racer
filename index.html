@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="artifact-thumbnail" href="thumb.jpg">
   <title>Shahim Rush</title>
-  <meta name="claude:search" content="A 3D arcade racing game in the browser. Pick one of six worlds (a sunny palm beach, a neon moon highway, an underwater coral track, a rainy neon night city, a red-rock desert canyon, snowy mountain peaks), then race five AI rivals over three laps, steering, braking and drifting for boosts to finish first, second or third. Glossy low-poly visuals with bloom, boost pads, drift boosts and touch controls for phones." />
+  <meta name="claude:search" content="A 3D arcade racing game in the browser. Pick one of six worlds (a sunny palm beach, a neon moon highway, an underwater coral track, a rainy neon night city, a red-rock desert canyon, snowy mountain peaks), then race five AI rivals over three laps, or survive a 20-car elimination race where the last car is knocked out every 15 seconds. Steer, brake and drift for boosts. Glossy low-poly visuals with bloom, boost pads, drift boosts and touch controls for phones." />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
@@ -18,12 +18,13 @@
   <div id="hud" class="hidden">
     <div class="hud-tl glass">
       <div class="col"><div class="lbl">POS</div><div class="big pos"><span id="pos">6</span><small>/<span id="posn">6</span></small></div></div>
-      <div class="col"><div class="lbl">LAP</div><div class="big"><span id="lap">1</span><small>/<span id="laps">3</span></small></div></div>
+      <div class="col"><div class="lbl">LAP</div><div class="big"><span id="lap">1</span><small id="lapn">/3</small></div></div>
     </div>
     <div id="board" class="board glass"></div>
     <div class="hud-tc glass">
       <div class="lbl">TIME</div><div class="mono big" id="time">0:00.000</div>
       <div class="split mono" id="split"></div>
+      <div id="elim" class="elimbar hidden"><span>NEXT OUT</span><b class="mono">25.0s</b><i>20 LEFT</i></div>
     </div>
     <div class="hud-tr glass">
       <div class="row"><span class="lbl">LAP</span><span class="mono" id="laptime">0:00.000</span></div>
@@ -79,6 +80,7 @@
       <div id="garage" class="garage"></div>
       <div class="sect">CHOOSE A TRACK</div>
       <div id="worlds" class="worlds"></div>
+      <div class="modes"><button class="mode" data-mode="race"><b>RACE</b><span>3 laps · 6 cars · top 3 win</span></button><button class="mode" data-mode="elim"><b>ELIMINATION</b><span>20 cars · last place is out every 15 s</span></button></div>
       <button id="startBtn" class="cta">START RACE</button>
       <div class="opts">
         <label class="toggle"><input type="checkbox" id="autoGas" /> <span>Auto-accelerate</span></label>

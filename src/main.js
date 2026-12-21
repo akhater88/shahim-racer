@@ -15,7 +15,7 @@ import { Particles } from './effects.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { GhostRecorder, ghostSample, store } from './ghost.js';
-import { Rival, RIVALS, resolveContacts } from './rivals.js';
+import { Rival, RIVALS, ELIM_RIVALS, resolveContacts } from './rivals.js';
 import { account, cloud, signIn, playGuest, signOut, saveProfile, emailEnabled, sendEmailCode, verifyEmailCode, emailSession } from './account.js';
 import { CARS, carBars, PAINTS, ACCENTS, RIMS, WINGS, loadCustom, saveCustom } from './cars.js';
 import { damp, clamp, formatTime, isTouch, timeUniform } from './util.js';
@@ -117,6 +117,13 @@ let playerTotal = null;
 if (localStorage.getItem('shahim.carv') !== '2') { localStorage.setItem('shahim.car', 'sedan'); localStorage.setItem('shahim.carv', '2'); }
 let carChoice = CARS.find((c) => c.id === localStorage.getItem('shahim.car')) || CARS[0];
 let rivals = [], rivalMeshes = [], finishOrder = [], playerPlace = 0, contactCd = 0;
+// race mode: 'race' = 3 laps vs 5 rivals; 'elim' = 20 cars, last place knocked out on a timer
+let mode = localStorage.getItem('shahim.racemode') === 'elim' ? 'elim' : 'race';
+const ELIM_FIRST = 25, ELIM_EVERY = 15;
+let elimTimer = ELIM_FIRST, elimOut = [];
+const raceLaps = () => (mode === 'elim' ? Infinity : CONFIG.laps);
+const rivalDefs = () => (mode === 'elim' ? ELIM_RIVALS : RIVALS);
+const alive = () => [car, ...rivals].filter((c) => !c.out);
 let raceTime = 0, lapStart = 0, lapTimes = [], countdown = 0, lastCount = -1, finishTimer = 0;
 let shake = 0, camOffset = new THREE.Vector3(), camInit = false;
 const recorder = new GhostRecorder();
@@ -140,9 +147,7 @@ function loadWorld(id) {
   ghostMesh = buildCar({ ghost: true }); ghostMesh.visible = false; scene.add(ghostMesh);
   car = new CarController(track);
   car.isPlayer = true; car.wears = true; car.stats = { ...car.stats, ...carChoice.stats };
-  rivals = RIVALS.map((def, i) => new Rival(track, def, 100 + i));
-  rivals.forEach((r) => { r.wears = true; r.stats.wearRate = 0.85; r.stats.maxSpeed = 61; r.stats.accel = 37; });
-  rivalMeshes = RIVALS.map((def) => { const m = buildCar({ model: def.model, body: def.body, accent: def.accent, underglow: world.road.neon ? def.body : null }); scene.add(m); return m; });
+  buildRivals();
   car.on('boost', (tier) => { toast(['', 'BOOST', 'SUPER BOOST', 'ULTRA BOOST'][tier], BOOST_COLORS[tier]); sfx.whoosh(0.3 + tier * 0.1); burst(carMesh, BOOST_COLORS[tier], 30); });
   car.on('pad', () => { toast('BOOST PAD', '#ffb000'); sfx.whoosh(0.45); burst(carMesh, '#ffb000', 30); });
   car.on('wall', ({ impact }) => { shake = Math.min(1, impact / 10); sfx.thud(); navigator.vibrate?.(40); wallSparks(); });
@@ -166,17 +171,33 @@ function selectCar(id) {
   if (car) car.stats = { ...CONFIG.car, wearRate: 1, driftCharge: 1, ...carChoice.stats };
   buildMenu();
 }
+function buildRivals() {
+  rivalMeshes.forEach((m) => scene.remove(m));
+  const defs = rivalDefs(), lite = defs.length > 6;
+  rivals = defs.map((def, i) => new Rival(track, def, 100 + i));
+  rivals.forEach((r) => { r.wears = true; r.stats.wearRate = 0.85; r.stats.maxSpeed = 61; r.stats.accel = 37; r.laps = raceLaps(); if (mode === 'elim') { r.rubberLo = 0.95; r.rubberHi = 1.02; r.stats.maxSpeed = 59.5; } });
+  rivalMeshes = defs.map((def) => { const m = buildCar({ model: def.model, body: def.body, accent: def.accent, lite, underglow: world.road.neon && !lite ? def.body : null }); scene.add(m); return m; });
+}
+function setMode(m) {
+  if (m === mode) return;
+  mode = m; localStorage.setItem('shahim.racemode', m);
+  buildRivals(); resetRace(); buildMenu();
+}
 const gridSlot = (i) => ({ d: -6 - Math.floor(i / 3) * 9, x: [-6.5, 0, 6.5][i % 3] });
 function resetRace() {
   car.reset();
   skids.count = 0; skidIdx = 0;
-  const ps = gridSlot(RIVALS.length); car.d = ps.d; car.x = ps.x;
-  rivals.forEach((r, i) => { r.reset(); const g = gridSlot(i); r.d = g.d; r.x = g.x; });
+  // elimination: start mid-pack; normal race: start at the back
+  const me = mode === 'elim' ? Math.floor(rivals.length / 2) : rivals.length;
+  const ps = gridSlot(me); car.d = ps.d; car.x = ps.x;
+  rivals.forEach((r, i) => { r.reset(); const g = gridSlot(i >= me ? i + 1 : i); r.d = g.d; r.x = g.x; });
+  elimTimer = ELIM_FIRST; elimOut = [];
+  show('elim', mode === 'elim');
   finishOrder = []; playerPlace = 0; playerTotal = null;
   raceTime = 0; lapStart = 0; lapTimes = []; finishTimer = 0; camInit = false;
   recorder.reset();
   const rec = store.get(worldId);
-  ghostFrames = rec.ghost || null;
+  ghostFrames = mode === 'elim' ? null : rec.ghost || null;
   ghostMesh.visible = false;
   updateBestLabel();
   $('split').textContent = '';
@@ -290,8 +311,17 @@ function updateHud() {
   const pitEl = $('pitmsg');
   pitEl.classList.toggle('hidden', !car.pit);
   if (car.pit) pitEl.textContent = car.pit.phase === 'change' ? `CHANGING TIRES… ${Math.round(car.tire * 100)}%` : 'PIT STOP';
-  const lap = clamp(Math.floor(car.d / track.length) + 1, 1, CONFIG.laps);
+  const lap = clamp(Math.floor(car.d / track.length) + 1, 1, raceLaps());
   $('lap').textContent = lap;
+  $('lapn').textContent = mode === 'elim' ? '' : '/' + CONFIG.laps;
+  if (mode === 'elim') {
+    const al = alive(), last = al.length > 1 && [...al].sort((a, b) => b.d - a.d).slice(-2);
+    const danger = state === 'race' && last && last.includes(car) && elimTimer < 6;
+    const el = $('elim');
+    el.querySelector('b').textContent = al.length > 1 ? Math.max(0, elimTimer).toFixed(1) + 's' : '—';
+    el.querySelector('i').textContent = `${al.length} LEFT`;
+    el.classList.toggle('danger', !!danger);
+  }
   $('time').textContent = formatTime(playerTotal ?? raceTime);
   $('laptime').textContent = formatTime(playerTotal != null ? lapTimes[lapTimes.length - 1] : raceTime - lapStart);
   const gtxt = gearbox.gear ? String(gearbox.gear) : 'N';
@@ -397,6 +427,8 @@ function buildMenu() {
     $('carsR').onclick = () => cw.scrollBy({ left: 420, behavior: 'smooth' });
   }
   if (selCard && cw.scrollWidth > cw.clientWidth) cw.scrollLeft = selCard.offsetLeft - cw.offsetLeft - 8;
+  document.querySelectorAll('.mode').forEach((b) => { b.classList.toggle('sel', b.dataset.mode === mode); b.onclick = () => setMode(b.dataset.mode); });
+  $('startBtn').textContent = mode === 'elim' ? 'START ELIMINATION' : 'START RACE';
   const wrap = $('worlds'); wrap.innerHTML = '';
   WORLD_ORDER.forEach((id) => {
     const w = WORLDS[id], r = store.get(id);
@@ -466,6 +498,40 @@ function finishRace() {
   toast(playerPlace <= 3 ? `${ordinal(playerPlace)} PLACE!` : 'FINISH', ['#ffd23f', '#e6e9f0', '#ff9a52'][playerPlace - 1] || '#fff');
 }
 
+/* ---------- elimination ---------- */
+function updateElimination(dt) {
+  if (state !== 'race') return;
+  elimTimer -= dt;
+  if (elimTimer > 3 && elimTimer - dt <= 3) {}
+  if (elimTimer <= 3 && Math.ceil(elimTimer) !== Math.ceil(elimTimer + dt) && elimTimer > 0) sfx.tone(600, 0.08, 'square', 0.12);
+  if (elimTimer > 0) return;
+  elimTimer = ELIM_EVERY;
+  const al = alive().sort((a, b) => b.d - a.d);
+  if (al.length <= 1) return;
+  const last = al[al.length - 1];
+  last.out = true; last.outPlace = al.length;
+  elimOut.unshift({ name: last.isPlayer ? playerName() : last.name, player: !!last.isPlayer, status: 'OUT', place: al.length });
+  if (last.isPlayer) return endElimination(al.length, false);
+  const i = rivals.indexOf(last);
+  burst(rivalMeshes[i], '#ff3b4e', 40);
+  toast(`${last.name} OUT!`, '#ff5a6e'); sfx.thud();
+  if (al.length - 1 === 1) endElimination(1, true);
+}
+function endElimination(place, won) {
+  playerPlace = place; playerTotal = raceTime;
+  $('resWorld').textContent = world.name.toUpperCase() + ' · ELIMINATION';
+  $('resTotal').textContent = won ? 'WINNER!' : 'ELIMINATED';
+  $('resLaps').innerHTML = '';
+  $('resBest').textContent = won ? `You beat all ${rivals.length} drivers in ${formatTime(raceTime)}.` : `You outlasted ${rivals.length + 1 - place} of ${rivals.length} drivers.`;
+  show('recordBadge', false);
+  const pl = $('resPlace'); pl.textContent = ordinal(place) + ' PLACE'; pl.className = 'place p' + Math.min(place, 4);
+  renderStandings();
+  setTimeout(() => setState('finished-results'), 1800);
+  setState('finished');
+  toast(won ? 'YOU WIN!' : 'YOU ARE OUT!', won ? '#ffd23f' : '#ff5a6e');
+  if (won) { sfx.tone(660, 0.2, 'triangle', 0.3); setTimeout(() => sfx.tone(990, 0.4, 'triangle', 0.3), 180); } else sfx.tone(300, 0.4, 'sawtooth', 0.2, 0.5);
+}
+
 /* ---------- pit stop ---------- */
 let pitHintLap = -1;
 const PIT_TIME = 2.0;
@@ -474,7 +540,7 @@ function updatePit(dt, c = car) {
   const L = track.length, pz = track.pitZone;
   const lap = Math.floor(c.d / L), dm = ((c.d % L) + L) % L;
   if (!c.pit) {
-    if (lap >= CONFIG.laps) return;
+    if (lap >= raceLaps()) return;
     if (me && c.tire < 0.55 && dm > pz.from - 450 && dm < pz.from && pitHintLap !== lap) { pitHintLap = lap; toast('PIT LANE AHEAD ➜', '#ffd23f'); }
     const inZone = dm > pz.from && dm < pz.to && c.x > pz.inner - 0.6;
     if (inZone && c.tire < 0.92 && c.lastPitLap !== lap) {
@@ -503,10 +569,11 @@ function updatePit(dt, c = car) {
 /* ---------- rivals ---------- */
 const ordinal = (n) => n + (['TH', 'ST', 'ND', 'RD'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'TH');
 function updateRivals(dt, on) {
-  const total = track.length * CONFIG.laps;
-  const all = [car, ...rivals];
+  const total = track.length * raceLaps();
+  const all = alive();
   const leaderD = Math.max(...all.map((c) => c.d));
   for (const r of rivals) {
+    if (r.out) continue;
     const done = r.finishTime != null;
     let inp = done ? { steer: 0, throttle: false, brake: r.v > 25, drift: false } : r.think(dt, leaderD, car.d, all);
     if (r.pit) inp = { steer: 0, throttle: false, brake: false, drift: false };
@@ -518,21 +585,38 @@ function updateRivals(dt, on) {
   resolveContacts(all, () => { if (contactCd <= 0) { contactCd = 0.4; shake = 0.35; sfx.thud(); } });
 }
 function standings() {
+  if (mode === 'elim') {
+    const al = alive().sort((a, b) => b.d - a.d).map((c) => ({ name: c.isPlayer ? playerName() : c.name, player: !!c.isPlayer, status: alive().length === 1 ? 'WINNER' : 'racing…' }));
+    return [...al, ...elimOut];
+  }
   const total = track.length * CONFIG.laps;
   const racing = [car, ...rivals].filter((c) => (c.isPlayer ? !finishOrder.some((f) => f.player) : c.finishTime == null));
   racing.sort((a, b) => b.d - a.d);
   return [...finishOrder, ...racing.map((c) => ({ name: c.isPlayer ? playerName() : c.name, player: !!c.isPlayer, est: raceTime + Math.max(0, total - c.d) / Math.max(c.v, 30) }))];
 }
 function renderStandings() {
-  $('resStand').innerHTML = standings().map((s, i) => `<div class="srow${s.player ? ' me' : ''}"><b>${i + 1}</b><span>${s.name}</span><em class="mono">${s.time != null ? formatTime(s.time) : 'racing…'}</em></div>`).join('');
+  $('resStand').innerHTML = standings().map((s, i) => `<div class="srow${s.player ? ' me' : ''}"><b>${i + 1}</b><span>${s.name}</span><em class="mono">${s.status || (s.time != null ? formatTime(s.time) : 'racing…')}</em></div>`).join('');
 }
 let lbAcc = 0;
 function updatePositions(dt) {
   const st = standings();
   const pos = st.findIndex((s) => s.player) + 1;
-  $('pos').textContent = pos; $('posn').textContent = st.length;
+  const n = mode === 'elim' ? alive().length : st.length;
+  $('pos').textContent = pos; $('posn').textContent = n;
   lbAcc += dt; if (lbAcc < 0.25) return; lbAcc = 0;
-  $('board').innerHTML = st.map((s, i) => `<div class="${s.player ? 'me' : ''}"><b>${i + 1}</b>${s.name}</div>`).join('');
+  let rows = st.slice(0, n).map((s, i) => ({ ...s, i }));
+  if (rows.length > 10) {
+    const keep = new Set([0, 1, 2, 3, n - 3, n - 2, n - 1, pos - 2, pos - 1, pos]);
+    rows = rows.filter((r) => keep.has(r.i));
+  }
+  let prev = -1, html = '';
+  for (const r of rows) {
+    if (r.i > prev + 1) html += '<div class="gap">···</div>';
+    const risk = mode === 'elim' && n > 1 && r.i === n - 1;
+    html += `<div class="${r.player ? 'me' : ''}${risk ? ' risk' : ''}"><b>${r.i + 1}</b>${r.name}</div>`;
+    prev = r.i;
+  }
+  $('board').innerHTML = html;
 }
 
 /* ---------- camera ---------- */
@@ -613,13 +697,14 @@ function step(dt, t) {
     updatePit(dt);
     recorder.record(dt, car);
     updateRivals(dt, true);
+    if (mode === 'elim') updateElimination(dt);
     const lapsDone = Math.floor(car.d / track.length);
     if (lapsDone > lapTimes.length && lapsDone >= 1) {
       const lt = raceTime - lapStart; lapTimes.push(lt); lapStart = raceTime;
       const rec = store.get(worldId);
-      if (lapTimes.length >= CONFIG.laps) finishRace();
+      if (lapTimes.length >= raceLaps()) finishRace();
       else {
-        toast(lapTimes.length === CONFIG.laps - 1 ? 'FINAL LAP' : `LAP ${lapTimes.length + 1}`);
+        toast(lapTimes.length === raceLaps() - 1 ? 'FINAL LAP' : `LAP ${lapTimes.length + 1}`);
         const sp = $('split');
         if (rec.bestLap) { const d = lt - rec.bestLap; sp.textContent = `${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(3)}`; sp.className = 'split mono ' + (d <= 0 ? 'good' : 'bad'); }
         sfx.tone(780, 0.15, 'triangle', 0.25);
@@ -633,7 +718,7 @@ function step(dt, t) {
     car.update(dt, { steer: 0, throttle: false, brake: false, drift: false }, false);
   }
   car.applyTo(carMesh, t, dt);
-  rivals.forEach((r, i) => r.applyTo(rivalMeshes[i], t, dt));
+  rivals.forEach((r, i) => { if (!r.out) r.applyTo(rivalMeshes[i], t, dt); });
   // ghost
   ghostMesh.visible = false;
   if (showGhost && ghostFrames && (state === 'race' || state === 'countdown')) {
@@ -650,7 +735,7 @@ function step(dt, t) {
   env.follow(carMesh.position);
   updateCamera(dt, t);
   // don't let a rival right behind us block the chase camera
-  rivalMeshes.forEach((m) => (m.visible = state === 'menu' || m.position.distanceTo(camera.position) > 6.5));
+  rivalMeshes.forEach((m, i) => (m.visible = !rivals[i]?.out && (state === 'menu' || m.position.distanceTo(camera.position) > 6.5)));
   env.update(dt, t, camera);
   if (track.padTex) track.padTex.offset.y = -t * 1.5;
   const running = ['countdown', 'race', 'finished', 'finished-results'].includes(state);
@@ -700,4 +785,4 @@ if (account.mode === 'cloud') signIn(store, WORLD_ORDER).then(afterSignIn).catch
 if (emailEnabled) emailSession(store, WORLD_ORDER).then((a) => { if (a) { afterSignIn(); if (state === 'login') setState('menu'); } }).catch(() => {});
 hideLoading();
 frame();
-window.__game = { get meshes() { return { car: carMesh, ghost: ghostMesh }; }, get rivals() { return rivals; }, selectCar, get pitZone() { return track.pitZone; }, get env() { return env; }, pause: pauseToggle, fastForward(sec, inp) { if (inp) Object.assign(input.touch, inp); for (let i = 0; i < sec * 60; i++) step(1 / 60, clock.elapsedTime); }, get standings() { return standings(); }, get state() { return state; }, get car() { return car; }, get track() { return track; }, renderer, scene, camera, startRace, selectWorld, input, get raceTime() { return raceTime; }, get lapTimes() { return lapTimes; } };
+window.__game = { get meshes() { return { car: carMesh, ghost: ghostMesh }; }, get rivals() { return rivals; }, selectCar, get pitZone() { return track.pitZone; }, get env() { return env; }, pause: pauseToggle, fastForward(sec, inp) { if (inp) Object.assign(input.touch, inp); for (let i = 0; i < sec * 60; i++) step(1 / 60, clock.elapsedTime); }, get standings() { return standings(); }, get state() { return state; }, get car() { return car; }, get track() { return track; }, renderer, scene, camera, startRace, selectWorld, input, get raceTime() { return raceTime; }, get lapTimes() { return lapTimes; }, setMode, get mode() { return mode; }, get alive() { return alive().length; }, get elimTimer() { return elimTimer; } };

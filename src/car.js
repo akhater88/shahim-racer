@@ -113,7 +113,7 @@ export const MODELS = {
   },
 };
 
-export function buildCar({ body = '#ff2f6d', accent = '#ffffff', ghost = false, underglow = null, model = 'gt', rim = '#d8dbe3', wing = 'std' } = {}) {
+export function buildCar({ body = '#ff2f6d', accent = '#ffffff', ghost = false, underglow = null, model = 'gt', rim = '#d8dbe3', wing = 'std', lite = false } = {}) {
   const P = MODELS[model] || MODELS.gt;
   const car = new THREE.Group();
   const root = new THREE.Group(); // receives roll/pitch
@@ -176,7 +176,7 @@ export function buildCar({ body = '#ff2f6d', accent = '#ffffff', ghost = false, 
   const seamMat = ghost ? paint : new THREE.MeshStandardMaterial({ color: '#07080b', roughness: 0.6 });
   const seg = (z0, y0, z1, y1, w, t, m, x) => { const len = Math.hypot(z1 - z0, y1 - y0); const o = box(w, t, len, m, x, (y0 + y1) / 2, (z0 + z1) / 2); o.rotation.x = -Math.atan2(y1 - y0, z1 - z0); return o; };
   const Cb = P.cabin, half = P.cabinW / 2 + 0.1;
-  if (!ghost) {
+  if (!ghost && !lite) {
     seg(Cb[1][0] - 0.02, Cb[1][1] + 0.09, Cb[2][0] + 0.02, Cb[2][1] + 0.09, P.cabinW * 0.72, 0.04, paint, 0);
     for (const sx of [-1, 1]) {
       const bz = (Cb[1][0] + Cb[2][0]) / 2;
@@ -234,7 +234,7 @@ export function buildCar({ body = '#ff2f6d', accent = '#ffffff', ghost = false, 
     const w = new THREE.Group();
     const t = new THREE.Mesh(wheelGeo, tire); t.castShadow = !ghost; w.add(t);
     w.add(new THREE.Mesh(rimGeo, rimMat));
-    if (!ghost) {
+    if (!ghost && !lite) {
       const disc = new THREE.Mesh(discGeo, discMat); w.add(disc);
       const cal = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.24), caliperMat); cal.position.set(-Math.sign(sx) * 0.02, P.wheelR * 0.38, -0.08); pivot.add(cal);
     }
@@ -280,6 +280,7 @@ export class CarController {
     this.steer = 0; this.yaw = 0; this.roll = 0; this.pitch = 0; this.hop = 0; this.hopV = 0;
     this.drift = false; this.driftDir = 0; this.charge = 0; this.tier = 0;
     this.boost = 0; this.boostTier = 0; this.wallCd = 0; this.padCd = 0;
+    this.out = false; this.outPlace = null;
     this.tire = 1; this.pit = null; this.lastPitLap = -1; this.noContact = false; this.pitWarned = false;
   }
   get grip() { return this.wears ? 0.45 + 0.55 * this.tire : 1; }

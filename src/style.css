@@ -218,3 +218,17 @@ kbd { display: inline-block; padding: 2px 7px; border-radius: 6px; background: r
 @media (max-height: 500px) { .login { padding: 14px 18px; gap: 6px; } .login .logo { display: none; } .who { top: 6px; left: 6px; padding: 3px 3px 3px 10px; font-size: 11px; } }
 
 .emailbox { display: flex; flex-direction: column; gap: 10px; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 auto 14px; max-width: 620px; }
+.mode { font-family: inherit; color: #fff; text-align: left; padding: 10px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.15); background: rgba(10,10,18,0.65); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.mode b { font-size: 15px; font-weight: 900; font-style: italic; letter-spacing: 0.04em; }
+.mode span { font-size: 11px; opacity: 0.75; }
+.mode.sel { border-color: #fff; background: linear-gradient(120deg, rgba(255,47,109,0.35), rgba(255,138,0,0.25)); }
+.elimbar { display: flex; gap: 8px; align-items: baseline; justify-content: center; margin-top: 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; }
+.elimbar b { font-size: 16px; color: #ffd23f; }
+.elimbar i { font-style: normal; opacity: 0.8; }
+.elimbar.danger { color: #ff5a6e; animation: blink 0.4s steps(2) infinite; }
+.elimbar.danger b { color: #ff5a6e; }
+.board .gap { opacity: 0.5; padding-left: 18px; letter-spacing: 0.2em; }
+.board .risk { color: #ff7a88; }
+@media (max-height: 500px) { .modes { margin-bottom: 8px; } .mode { padding: 6px 10px; } .mode span { display: none; } }
+#menu .menu-inner { padding-top: 44px; }

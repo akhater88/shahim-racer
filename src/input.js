@@ -2,7 +2,7 @@
 export class Input {
   constructor() {
     this.keys = new Set();
-    this.touch = { left: false, right: false, gas: false, brake: false, drift: false };
+    this.touch = { left: false, right: false, gas: false, brake: false, drift: false, nitro: false };
     this.autoGas = false;
     this.onPause = null;
     addEventListener('keydown', (e) => {
@@ -30,6 +30,7 @@ export class Input {
     let throttle = k.has('ArrowUp') || k.has('KeyW') || t.gas || this.autoGas;
     let brake = k.has('ArrowDown') || k.has('KeyS') || t.brake;
     let drift = k.has('Space') || k.has('ShiftLeft') || k.has('ShiftRight') || t.drift;
+    let nitro = k.has('KeyN') || k.has('KeyE') || k.has('ControlLeft') || k.has('ControlRight') || t.nitro;
     const gp = navigator.getGamepads?.()[0];
     if (gp) {
       const ax = gp.axes[0] || 0;
@@ -37,8 +38,9 @@ export class Input {
       if (gp.buttons[7]?.value > 0.2 || gp.buttons[0]?.pressed) throttle = true;
       if (gp.buttons[6]?.value > 0.2 || gp.buttons[1]?.pressed) brake = true;
       if (gp.buttons[5]?.pressed || gp.buttons[2]?.pressed) drift = true;
+      if (gp.buttons[4]?.pressed || gp.buttons[3]?.pressed) nitro = true;
     }
     if (brake && this.autoGas && !k.size) throttle = false;
-    return { steer: Math.max(-1, Math.min(1, steer)), throttle, brake, drift };
+    return { steer: Math.max(-1, Math.min(1, steer)), throttle, brake, drift, nitro };
   }
 }

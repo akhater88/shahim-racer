@@ -59,6 +59,7 @@ export async function signIn(store, worlds) {
 
 /* ---- email sign-in (Supabase): one-time code or magic link ---- */
 let sbP = null;
+export function supabase() { return sb(); }
 function sb() {
   if (!emailEnabled) return Promise.resolve(null);
   sbP ||= import('@supabase/supabase-js').then(({ createClient }) => createClient(CONFIG.supabase.url, CONFIG.supabase.anonKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } }));

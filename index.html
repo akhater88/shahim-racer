@@ -36,6 +36,7 @@
       <div class="rpm"><div id="rpmbar"></div><span id="rpmtxt" class="mono">1000 RPM</span></div>
       <div class="bar"><div id="speedbar"></div></div>
       <div class="driftwrap"><div id="driftbar"></div></div>
+      <div id="nitrow" class="nitro"><span>NITRO</span><i><b id="nitrobar"></b></i><em class="key">N</em></div>
       <div id="tires" class="tires"><span>TIRES</span><i><b id="tirebar"></b></i><em id="tirepct" class="mono">100%</em></div>
     </div>
     <div id="toast"></div>
@@ -50,6 +51,7 @@
     </div>
     <div class="tr">
       <button data-touch="brake" class="tbtn small" aria-label="Brake">BRAKE</button>
+      <button data-touch="nitro" class="tbtn nitro" aria-label="Nitro">NOS</button>
       <button data-touch="drift" class="tbtn drift" aria-label="Drift">DRIFT</button>
       <button data-touch="gas" class="tbtn gas" aria-label="Gas">GAS</button>
     </div>
@@ -80,7 +82,20 @@
       <div id="garage" class="garage"></div>
       <div class="sect">CHOOSE A TRACK</div>
       <div id="worlds" class="worlds"></div>
-      <div class="modes"><button class="mode" data-mode="race"><b>RACE</b><span>3 laps · 6 cars · top 3 win</span></button><button class="mode" data-mode="elim"><b>ELIMINATION</b><span>20 cars · last place is out every 15 s</span></button></div>
+      <div class="modes"><button class="mode" data-mode="race"><b>RACE</b><span>3 laps · 6 cars · top 3 win</span></button><button class="mode" data-mode="elim"><b>ELIMINATION</b><span>20 cars · last place is out every 15 s</span></button><button class="mode hidden" id="modeOnline" data-mode="online"><b>ONLINE</b><span>race real players with a room code</span></button></div>
+      <div id="online" class="online hidden">
+        <div id="onJoin" class="onJoin">
+          <button id="onCreate" class="cta small">CREATE ROOM</button>
+          <span class="or">or</span>
+          <input id="onCodeIn" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false" />
+          <button id="onJoinBtn" class="ghost-btn small">JOIN</button>
+        </div>
+        <div id="onRoom" class="onRoom hidden">
+          <div class="onHead"><span>ROOM</span><b id="onCode" class="mono">----</b><button id="onCopy" class="ghost-btn small">COPY INVITE</button><button id="onLeave" class="ghost-btn small">LEAVE</button></div>
+          <div id="onPlayers" class="onPlayers"></div>
+        </div>
+        <div id="onStatus" class="onStatus"></div>
+      </div>
       <button id="startBtn" class="cta">START RACE</button>
       <div class="opts">
         <label class="toggle"><input type="checkbox" id="autoGas" /> <span>Auto-accelerate</span></label>
@@ -88,7 +103,7 @@
         <label class="toggle"><input type="checkbox" id="ghostChk" checked /> <span>Ghost</span></label>
       </div>
       <div class="help" id="help">
-        <span><kbd>←</kbd><kbd>→</kbd> steer</span><span><kbd>↑</kbd> gas</span><span><kbd>↓</kbd> brake</span><span><kbd>Space</kbd> hold to drift, release to boost</span><span>Pull into the yellow PIT lane below 110 km/h to change tires</span><span><kbd>Esc</kbd> pause</span>
+        <span><kbd>←</kbd><kbd>→</kbd> steer</span><span><kbd>↑</kbd> gas</span><span><kbd>↓</kbd> brake</span><span><kbd>Space</kbd> hold to drift, release to boost</span><span><kbd>N</kbd> nitro (drifting refills it)</span><span>Pull into the yellow PIT lane below 110 km/h to change tires</span><span><kbd>Esc</kbd> pause</span>
       </div>
     </div>
   </div>

@@ -41,7 +41,7 @@ const glowTex = () => canvasTexture(128, 128, (g, w, h) => {
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
 
-export const BOOST_COLORS = ['#ffffff', '#38b6ff', '#ff8a00', '#c64bff'];
+export const BOOST_COLORS = ['#ffffff', '#38b6ff', '#ff8a00', '#c64bff', '#3df2ff']; // [4] = nitro
 
 // Body shapes for the selectable cars (side profiles are [z, y] points, nose at +z)
 export const MODELS = {
@@ -281,6 +281,7 @@ export class CarController {
     this.drift = false; this.driftDir = 0; this.charge = 0; this.tier = 0;
     this.boost = 0; this.boostTier = 0; this.wallCd = 0; this.padCd = 0;
     this.out = false; this.outPlace = null;
+    this.nitro = 0.5; this.nitroOn = false; // nitro tank 0..1, refilled by drifting
     this.tire = 1; this.pit = null; this.lastPitLap = -1; this.noContact = false; this.pitWarned = false;
   }
   get grip() { return this.wears ? 0.45 + 0.55 * this.tire : 1; }
@@ -301,17 +302,24 @@ export class CarController {
     const prevTier = this.driftTier;
     if (this.drift) {
       this.charge += dt * (0.7 + 0.9 * Math.max(0, this.steer * this.driftDir)) * C.driftCharge;
+      this.nitro = Math.min(1, this.nitro + dt * 0.09);
       if (this.driftTier > prevTier) this.emit('tier', this.driftTier);
     }
+    // nitro: hold the button to burn the tank
+    const wasNitro = this.nitroOn;
+    this.nitroOn = enabled && !!inp.nitro && this.nitro > 0.02 && this.v > 5 && !this.drift;
+    if (this.nitroOn) { this.nitro = Math.max(0, this.nitro - dt * 0.24); if (!wasNitro) this.emit('nitro'); }
+    else if (enabled) this.nitro = Math.min(1, this.nitro + dt * 0.012);
     // longitudinal
-    const boosting = this.boost > 0;
-    const vmax = (boosting ? C.boostSpeed : C.maxSpeed) * (this.wears ? 0.82 + 0.18 * this.tire : 1);
+    const boosting = this.boost > 0 || this.nitroOn;
+    const vmax = (boosting ? C.boostSpeed + (this.nitroOn ? 6 : 0) : C.maxSpeed) * (this.wears ? 0.82 + 0.18 * this.tire : 1);
     if (enabled && inp.throttle) this.v += C.accel * Math.max(0, 1 - this.v / vmax) * dt;
-    if (boosting) { this.v += 30 * dt; this.boost -= dt; }
+    if (this.nitroOn) this.v += 16 * dt;
+    if (this.boost > 0) { this.v += 30 * dt; this.boost -= dt; }
     if (this.v > vmax) this.v = damp(this.v, vmax, boosting ? 8 : 1.2, dt);
     if (enabled && inp.brake) this.v -= C.brake * dt;
     this.v -= (C.drag + (this.drift ? 2.5 : 0)) * dt;
-    this.v = clamp(this.v, 0, C.boostSpeed);
+    this.v = clamp(this.v, 0, C.boostSpeed + 6);
     // lateral
     const f = tr.frame(this.d, this.f);
     const auth = clamp(this.v / 14, 0, 1);
@@ -361,6 +369,7 @@ export class CarController {
     if (reward && tier > 0) {
       this.boost = Math.max(this.boost, [0, 0.7, 1.2, 1.9][tier]);
       this.boostTier = tier;
+      this.nitro = Math.min(1, this.nitro + 0.06 * tier);
       this.emit('boost', tier);
     }
     this.emit('driftEnd');
@@ -378,8 +387,8 @@ export class CarController {
     const spin = (this.v / 0.4) * dt;
     u.wheels.forEach((w) => (w.rotation.x += spin));
     u.steerPivots.forEach((p) => (p.rotation.y = -this.steer * 0.35 + (this.drift ? this.driftDir * 0.25 : 0)));
-    const showFlame = this.boost > 0;
-    const col = BOOST_COLORS[this.boostTier] || BOOST_COLORS[1];
+    const showFlame = this.boost > 0 || this.nitroOn;
+    const col = this.nitroOn ? BOOST_COLORS[4] : BOOST_COLORS[this.boostTier] || BOOST_COLORS[1];
     u.flames.forEach((fl, i) => {
       const s = showFlame ? 0.9 + Math.sin(time * 60 + i) * 0.25 : 0.01;
       fl.scale.set(s, s * 1.4, 1); fl.material.color.set(col);

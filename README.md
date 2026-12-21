@@ -33,14 +33,3 @@ Drift charge tiers: blue → orange → purple; longer drifts give longer boosts
 
 ## Art
 Everything is currently procedural placeholder art. Put the art pack in `public/assets/` and it will be wired in (car model, props, textures) replacing the placeholders.
-
-## Build and deploy
-
-```bash
-npm install
-npm run build      # outputs a static site to dist/
-```
-
-Upload the contents of `dist/` to any static web host (for example the public web root of a Cloudways app). No server code is needed. `npm run dev` runs it locally at http://localhost:5173.
-
-Credits: the HDR light probes in `public/assets/hdr/` come from Poly Haven (CC0), packed as RGBE PNGs.

@@ -11,13 +11,15 @@ function makeSky(S) {
     uniforms: {
       top: { value: new THREE.Color(S.top) }, horizon: { value: new THREE.Color(S.horizon) }, bottom: { value: new THREE.Color(S.bottom) },
       sunColor: { value: new THREE.Color(S.sun) }, sunDir: { value: new THREE.Vector3(...S.sunDir).normalize() }, sunSize: { value: S.sunSize },
+      glow: { value: S.glow ?? 0.08 }, haze: { value: new THREE.Color(S.haze || S.horizon) },
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
-    fragmentShader: `uniform vec3 top, horizon, bottom, sunColor, sunDir; uniform float sunSize; varying vec3 vDir;
+    fragmentShader: `uniform vec3 top, horizon, bottom, sunColor, sunDir, haze; uniform float sunSize, glow; varying vec3 vDir;
       void main(){ vec3 d = normalize(vDir); float h = d.y;
         vec3 col = h > 0.0 ? mix(horizon, top, pow(clamp(h,0.0,1.0), 0.38)) : mix(horizon, bottom, pow(clamp(-h,0.0,1.0), 0.35));
         float s = dot(d, normalize(sunDir));
-        col += sunColor * (smoothstep(1.0 - sunSize, 1.0 - sunSize * 0.55, s) * 2.5 + pow(max(s, 0.0), 24.0) * 0.35 + pow(max(s,0.0), 4.0)*0.08);
+        col = mix(col, haze, glow * 0.6 * pow(max(s, 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.5, h)));
+        col += sunColor * (smoothstep(1.0 - sunSize, 1.0 - sunSize * 0.55, s) * 2.5 + pow(max(s, 0.0), 24.0) * 0.35 + pow(max(s,0.0), 6.0) * glow);
         gl_FragColor = vec4(col, 1.0); }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), mat);
@@ -182,7 +184,7 @@ function buildBeach({ G, env, track, rng, scatter, instance, vc, quality, scene 
   // Ocean
   const oceanMat = new THREE.ShaderMaterial({
     fog: true, transparent: false,
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uS: { value: CONFIG.trackScale }, uTime: { value: 0 }, deep: { value: new THREE.Color('#0d5fa6') }, shallow: { value: new THREE.Color('#3fe0d0') }, sunDir: { value: new THREE.Vector3(0.55, 0.22, -0.8).normalize() } }]),
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uS: { value: CONFIG.trackScale }, uTime: { value: 0 }, deep: { value: new THREE.Color('#3a4fa8') }, shallow: { value: new THREE.Color('#47d8cf') }, sunDir: { value: new THREE.Vector3(0.42, 0.075, -0.9).normalize() } }]),
     vertexShader: `uniform float uTime; varying vec3 vW; varying vec3 vN;
       #include <fog_pars_vertex>
       void main(){ vec3 p = position; vec4 w = modelMatrix * vec4(p,1.0);
@@ -200,7 +202,7 @@ function buildBeach({ G, env, track, rng, scatter, instance, vc, quality, scene 
         vec3 col = mix(deep, shallow, sh);
         vec3 v = normalize(cameraPosition - vW); vec3 n = normalize(vN + vec3(sin(vW.x*0.9+uTime*2.0), 0.0, cos(vW.z*0.8+uTime*1.7))*0.05);
         float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-        col = mix(col, vec3(0.75,0.88,1.0), fres*0.6);
+        col = mix(col, vec3(1.0,0.72,0.62), fres*0.65);
         float spec = pow(max(dot(reflect(-sunDir, n), v), 0.0), 120.0);
         col += vec3(1.0,0.95,0.8) * spec * 2.5;
         float foam = smoothstep(0.55, 1.0, sin(r*0.35 - uTime*1.8)*0.5+0.5) * smoothstep(560.0, 470.0, r) * smoothstep(420.0, 470.0, r);
@@ -217,8 +219,8 @@ function buildBeach({ G, env, track, rng, scatter, instance, vc, quality, scene 
 
   // Palms: two variants
   const palmMat = vc({ roughness: 0.75, side: THREE.DoubleSide });
-  const pts = scatter(quality.props * 1.4, { rMax: 470, clear: track.half + 7, minY: -0.5 });
-  const near = scatter(quality.props * 0.6, { rMax: 470, clear: track.half + 4.5, maxClear: track.half + 14, minY: -0.5 });
+  const pts = scatter(quality.props * 2.0, { rMax: 470, clear: track.half + 7, minY: -0.5 });
+  const near = scatter(quality.props * 1.1, { rMax: 470, clear: track.half + 4.5, maxClear: track.half + 14, minY: -0.5 });
   const all = pts.concat(near);
   const a = all.filter((_, i) => i % 2), b = all.filter((_, i) => !(i % 2));
   instance(palmGeometry(rng), palmMat, a, { scale: [0.9, 1.4] });
@@ -247,13 +249,35 @@ function buildBeach({ G, env, track, rng, scatter, instance, vc, quality, scene 
   boatParts.forEach((g) => { if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); });
   const boatGeo = mergeGeometries(boatParts);
   const boats = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 22; i++) {
     const m = new THREE.Mesh(boatGeo, vc({ side: THREE.DoubleSide }));
-    const ang = rng() * Math.PI * 2, r = (650 + rng() * 500) * S;
-    m.position.set(Math.cos(ang) * r, -1.2, Math.sin(ang) * r); m.rotation.y = rng() * 6; m.scale.setScalar(1.6);
+    const ang = rng() * Math.PI * 2, r = (500 + rng() * 380) * S;
+    m.position.set(Math.cos(ang) * r, -1.2, Math.sin(ang) * r); m.rotation.y = rng() * 6; m.scale.setScalar(2.2);
     boats.push(m); G.add(m);
   }
   env.updaters.push((dt, t) => boats.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.9 + i) * 0.06; b.position.y = -1.2 + Math.sin(t * 1.1 + i * 2) * 0.3; }));
+
+  // Pastel beachfront hotels with lit windows
+  const pastel = ['#ffd1e8', '#ffe3c2', '#c9f0ff', '#e7d4ff', '#fff3d1', '#ffc9b8'];
+  const towerGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  pastel.forEach((c, i) => {
+    const pts = scatter(5, { rMin: 330, rMax: 430, clear: track.half + 40, minY: -1 });
+    const im = new THREE.InstancedMesh(towerGeo, windowMaterial(c), pts.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3();
+    pts.forEach((p, k) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(p.x, p.z)); sv.set(14 + rng() * 14, 22 + rng() * 46, 12 + rng() * 10); m4.compose(p.clone().setY(p.y - 1), q, sv); im.setMatrixAt(k, m4); });
+    im.castShadow = quality.shadows; G.add(im);
+  });
+
+  // Hot-air balloons drifting over the coast
+  const balloons = [];
+  ['#ff4fd8', '#ffb000', '#38b6ff', '#ff3b4e', '#7b5cff', '#3dff9a', '#ff8a00', '#ffffff', '#ff6f91', '#00e5ff', '#ffd23f', '#c64bff'].forEach((col) => {
+    const b = new THREE.Mesh(balloonGeometry(col), vc({ roughness: 0.6 }));
+    const f = track.frame(rng() * track.length, track.newFrame());
+    b.position.copy(f.pos).addScaledVector(f.side, (rng() > 0.5 ? 1 : -1) * (60 + rng() * 260)).setY(45 + rng() * 90);
+    b.scale.setScalar(1.6 + rng() * 1.2);
+    b.userData = { y: b.position.y, ph: rng() * 6 }; G.add(b); balloons.push(b);
+  });
+  env.updaters.push((dt, t) => balloons.forEach((b) => { b.position.y = b.userData.y + Math.sin(t * 0.4 + b.userData.ph) * 4; b.rotation.y += dt * 0.05; }));
 
   // Clouds
   const cloudTex = canvasTexture(256, 128, (g, w, h) => {
@@ -265,7 +289,7 @@ function buildBeach({ G, env, track, rng, scatter, instance, vc, quality, scene 
     }
   });
   for (let i = 0; i < 14; i++) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false, color: '#fff4ea', opacity: 0.85 }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false, color: '#ffc6d8', opacity: 0.8 }));
     const ang = rng() * Math.PI * 2, r = (900 + rng() * 900) * S;
     s.position.set(Math.cos(ang) * r, 220 + rng() * 260, Math.sin(ang) * r); s.scale.set(260 + rng() * 220, 90 + rng() * 60, 1);
     G.add(s);

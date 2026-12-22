@@ -784,7 +784,8 @@ function updateCamera(dt, t) {
   }
   const s01 = clamp(car.v / CONFIG.car.maxSpeed, 0, 1.3);
   const yawDir = f.tan.clone().applyAxisAngle(f.up, -car.yaw * 0.3);
-  const back = 7.4 + s01 * 1.4, height = 2.7 + s01 * 0.2;
+  // high, pulled-back chase cam: small car in the lower third, lots of road and horizon ahead
+  const back = 14 + s01 * 1.2, height = 5.8 + s01 * 0.3;
   const desired = tmpV.copy(yawDir).multiplyScalar(-back).addScaledVector(f.up, height);
   if (state === 'finished' || state === 'finished-results') desired.copy(f.side).multiplyScalar(8).addScaledVector(f.tan, 6).addScaledVector(f.up, 2.5);
   if (!camInit) { camOffset.copy(desired); camInit = true; }
@@ -793,8 +794,8 @@ function updateCamera(dt, t) {
   // keep camera above the road surface
   if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake * 0.6; camera.position.y += (Math.random() - 0.5) * shake * 0.6; shake = Math.max(0, shake - dt * 3); }
   camera.up.copy(f.up);
-  camera.lookAt(look.copy(pos).addScaledVector(f.tan, 5).addScaledVector(f.up, 1.3));
-  const fov = 62 + s01 * 12 + (car.boost > 0 || car.nitroOn ? 7 : 0) + (car.nitroOn ? 3 : 0);
+  camera.lookAt(look.copy(pos).addScaledVector(f.tan, 18).addScaledVector(f.up, 2.2));
+  const fov = 56 + s01 * 5 + (car.boost > 0 || car.nitroOn ? 3 : 0);
   camera.fov = damp(camera.fov, fov, 4, dt); camera.updateProjectionMatrix();
 }
 

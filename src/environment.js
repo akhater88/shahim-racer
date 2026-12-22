@@ -327,7 +327,7 @@ function buildMoon({ G, env, track, rng, scatter, instance, quality, sunDir }) {
   G.add(stars);
   env.updaters.push((dt, t, cam) => stars.position.copy(cam.position));
   // Earth
-  const earth = new THREE.Mesh(new THREE.SphereGeometry(170, 48, 32), new THREE.MeshStandardMaterial({ map: earthTexture(), roughness: 0.8, fog: false }));
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(240, 48, 32), new THREE.MeshStandardMaterial({ map: earthTexture(), roughness: 0.8, fog: false }));
   const eDir = new THREE.Vector3(0.35, 0.28, -0.9).normalize();
   earth.rotation.z = 0.4; G.add(earth);
   const atm = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTexture(256, 256, (g, w, h) => {
@@ -335,7 +335,7 @@ function buildMoon({ G, env, track, rng, scatter, instance, quality, sunDir }) {
     gr.addColorStop(0, 'rgba(120,180,255,0.0)'); gr.addColorStop(0.62, 'rgba(120,180,255,0.55)'); gr.addColorStop(1, 'rgba(120,180,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
   }), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
-  atm.scale.set(560, 560, 1); G.add(atm);
+  atm.scale.set(790, 790, 1); G.add(atm);
   env.updaters.push((dt, t, cam) => { earth.position.copy(cam.position).addScaledVector(eDir, 1900); atm.position.copy(earth.position); earth.rotation.y = t * 0.02; });
 
   // Rocks + boulders
@@ -411,12 +411,12 @@ function buildUnderwater({ G, env, track, rng, scatter, instance, vc, quality })
   instance(new THREE.DodecahedronGeometry(3, 1), new THREE.MeshStandardMaterial({ color: '#3d5a6a', roughness: 0.9, flatShading: true }), scatter(60, { rMax: 900, clear: track.half + 10 }), { scale: [0.6, 3], tilt: 1, yOff: -1 });
 
   // Bubbles
-  const nb = quality.particles;
+  const nb = quality.particles * 2;
   const bp = new Float32Array(nb * 3), bs = new Float32Array(nb);
   for (let i = 0; i < nb; i++) { bp.set([(rng() - 0.5) * 160, rng() * 60, (rng() - 0.5) * 160], i * 3); bs[i] = 0.5 + rng(); }
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3));
   const bubbleTex = canvasTexture(64, 64, (g, w, h) => { g.strokeStyle = 'rgba(220,255,255,0.9)'; g.lineWidth = 4; g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(22, 22, 6, 0, Math.PI * 2); g.fill(); });
-  const bubbles = new THREE.Points(bg, new THREE.PointsMaterial({ map: bubbleTex, size: 0.7, transparent: true, depthWrite: false, opacity: 0.8 }));
+  const bubbles = new THREE.Points(bg, new THREE.PointsMaterial({ map: bubbleTex, size: 1.0, transparent: true, depthWrite: false, opacity: 0.85 }));
   bubbles.frustumCulled = false; G.add(bubbles);
   env.updaters.push((dt, t, cam) => {
     const p = bg.attributes.position.array, c = cam.position;
@@ -483,7 +483,16 @@ function buildUnderwater({ G, env, track, rng, scatter, instance, vc, quality })
   }
   env.updaters.push((dt, t) => shafts.forEach((s, i) => (s.material.opacity = 0.16 + Math.sin(t * 0.7 + i) * 0.06)));
 
-  neonArches(G, track, ['#2ef3ff', '#ffb000', '#ff4fd8'], 200, env, true);
+  // Coral spikes lining the road
+  const spike = [];
+  for (let k = 0; k < 6; k++) { const c = new THREE.ConeGeometry(0.35 + rng() * 0.25, 3 + rng() * 4, 6).translate(0, 2, 0); c.rotateZ((rng() - 0.5) * 0.7); c.rotateX((rng() - 0.5) * 0.5); c.translate((rng() - 0.5) * 2, 0, (rng() - 0.5) * 2); spike.push(c.toNonIndexed()); }
+  const spikeGeo = mergeGeometries(spike);
+  ['#ff4fd8', '#ff7b3a', '#b85cff', '#ffd23f'].forEach((col) => {
+    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, emissive: col, emissiveIntensity: 0.55 });
+    instance(spikeGeo, mat, scatter(Math.floor(quality.props * 0.45), { rMax: 560, clear: track.half + 3, maxClear: track.half + 30 }), { scale: [0.7, 1.8], shadow: false, yOff: -0.4 });
+  });
+
+  neonArches(G, track, ['#3dff6a', '#2ef3ff', '#ff4fd8'], 120, env, true);
 }
 
 /* ---------------- Shared helpers for the newer worlds ---------------- */

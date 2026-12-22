@@ -101,7 +101,7 @@ function resize() {
   composer.setPixelRatio(renderer.getPixelRatio());
   bloom.resolution.set(innerWidth / 2, innerHeight / 2);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  $('rotate').classList.toggle('hidden', !(touch && innerHeight > innerWidth && state !== 'menu'));
+  $('rotate').classList.toggle('hidden', !(touch && innerHeight > innerWidth && state !== 'menu' && state !== 'splash'));
 }
 addEventListener('resize', resize);
 
@@ -113,7 +113,7 @@ const puffs = new Particles(mobile ? 250 : 500, false, 0.4);
 scene.add(sparks.points, puffs.points);
 
 let state = 'loading';
-let worldId = localStorage.getItem('shahim.world') || 'beach';
+let worldId = 'beach'; // the start screen always opens on the sunset beach
 if (!WORLDS[worldId]) worldId = 'beach';
 let world, track, env, car, carMesh, ghostMesh, ghostFrames = null;
 let playerTotal = null;
@@ -163,6 +163,7 @@ function loadWorld(id) {
   document.documentElement.style.setProperty('--accent', world.road.curbA === '#1c1e2c' ? '#ff2fd6' : world.road.curbA);
   document.documentElement.style.setProperty('--accent2', world.road.railGlow);
   sparks.clear(); puffs.clear();
+  pickSplashD();
   resetRace();
 }
 
@@ -398,7 +399,7 @@ $('signInBtn').onclick = async () => {
       await signIn(store, WORLD_ORDER);
     }
     if (typed) { account.nick = typed.slice(0, 14); localStorage.setItem('shahim.nick', account.nick); syncProfile(); }
-    afterSignIn(); setState('menu');
+    afterSignIn(); setState('splash');
     btn.textContent = emailEnabled ? 'SEND CODE' : 'SIGN IN'; emailStep = 'email'; show('codeRow', false);
   } catch (e) {
     btn.textContent = label;
@@ -406,7 +407,7 @@ $('signInBtn').onclick = async () => {
     note.classList.add('err');
   } finally { btn.disabled = false; }
 };
-$('guestBtn').onclick = () => { playGuest($('nickIn').value.trim()); renderWho(); setState('menu'); };
+$('guestBtn').onclick = () => { playGuest($('nickIn').value.trim()); renderWho(); setState('splash'); };
 $('switchBtn').onclick = () => { signOut(); $('nickIn').value = account.nick; setState('login'); };
 renderWho();
 
@@ -476,6 +477,8 @@ function show(id, on) { $(id).classList.toggle('hidden', !on); }
 function setState(s) {
   state = s;
   show('menu', s === 'menu');
+  show('splash', s === 'splash');
+  if (s === 'splash') buildSplash();
   show('login', s === 'login');
   show('hud', ['countdown', 'race', 'finished', 'paused'].includes(s));
   show('touch', touch && ['countdown', 'race'].includes(s));
@@ -766,11 +769,64 @@ $('onCodeIn').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') j
 $('onLeave').onclick = () => leaveRoom();
 $('onCopy').onclick = () => { const u = new URL(location.href); u.searchParams.set('room', net?.code || ''); navigator.clipboard?.writeText(u.toString()).then(() => toast('INVITE LINK COPIED', '#3dff9a')).catch(() => {}); };
 
+/* ---------- start screen ---------- */
+function buildSplash() {
+  const [block, ...rest] = CONFIG.title.split(' ');
+  $('lkBlock').textContent = block;
+  $('lkScript').textContent = rest.length ? rest.join(' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()) : 'Racing';
+  const wrap = $('spWorlds'); wrap.innerHTML = '';
+  WORLD_ORDER.forEach((id) => {
+    const b = document.createElement('button');
+    b.className = 'spw' + (id === worldId ? ' sel' : ''); b.style.background = WORLDS[id].card; b.textContent = WORLDS[id].name;
+    b.onclick = () => { if (id !== worldId) selectWorld(id).then(() => buildSplash()); };
+    wrap.appendChild(b);
+  });
+}
+function splashStart() {
+  if (online()) { buildMenu(); return setState('menu'); }
+  startRace();
+}
+$('splashStart').onclick = splashStart;
+$('spMore').onclick = () => { buildMenu(); setState('menu'); };
+$('homeBtn').onclick = () => { if (net) leaveRoom(); setState('splash'); };
+$('ytBtn').onclick = (e) => e.preventDefault();
+
 /* ---------- camera ---------- */
 const look = new THREE.Vector3();
+let splashD = null; const splashF = { }, splashF2 = { }, splashSun = new THREE.Vector3();
+// the stretch of road that runs most towards the sun, on the sea side of the loop
+function pickSplashD() {
+  const sd = new THREE.Vector3(world.sky.sunDir[0], 0, world.sky.sunDir[2]).normalize();
+  let best = -1e9, bd = 0; const f = track.newFrame();
+  for (let d = 0; d < track.length; d += 10) {
+    track.frame(d, f);
+    const pz = track.pitZone;
+    if (pz && d > pz.from - 250 && d < pz.to + 150) continue; // keep the pit building out of shot
+    const score = 0.6 * f.tan.dot(sd) + f.pos.clone().setY(0).normalize().dot(sd);
+    if (score > best) { best = score; bd = d; }
+  }
+  splashD = bd - 60;
+  Object.assign(splashF, track.newFrame()); Object.assign(splashF2, track.newFrame());
+  // put the painted sky-sun just left of the start-screen view so the big soft sun sits on the horizon
+  if (world.id === 'beach' && env?.sky) {
+    const a0 = track.frame(splashD, track.newFrame()).pos, a1 = track.frame(splashD + 240, track.newFrame()).pos;
+    const v = a1.sub(a0).setY(0).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.52);
+    env.sky.material.uniforms.sunDir.value.set(v.x, 0.09, v.z).normalize();
+  }
+}
 function updateCamera(dt, t) {
   const f = track.frame(car.d, track.newFrame());
   const pos = carMesh.position;
+  if (state === 'splash' || (state === 'loading' && !camInit && splashD != null)) {
+    // slow idle drift high above the road, looking down the track towards the sun
+    const d = splashD + Math.sin(t * 0.05) * 40;
+    const fc = track.frame(d, splashF), fa = track.frame(d + 240, splashF2);
+    camera.up.set(0, 1, 0);
+    camera.position.copy(fc.pos).addScaledVector(fc.side, Math.sin(t * 0.07) * 6).add(tmpV2.set(0, 24 + Math.sin(t * 0.11) * 2, 0));
+    camera.lookAt(look.copy(fa.pos).add(tmpV2.set(0, 14, 0)));
+    camera.fov = 58; camera.updateProjectionMatrix();
+    return;
+  }
   if (state === 'menu' || state === 'loading') {
     const a = t * 0.18;
     const off = new THREE.Vector3().addScaledVector(f.tan, Math.cos(a) * 11).addScaledVector(f.side, Math.sin(a) * 11).addScaledVector(f.up, 3.2);
@@ -925,6 +981,7 @@ gc.onchange = () => { showGhost = gc.checked; localStorage.setItem('ghost', gc.c
 if (touch) $('help').classList.add('hidden');
 document.body.classList.toggle('touchui', touch);
 addEventListener('keydown', (e) => {
+  if (state === 'splash' && (e.code === 'Enter' || e.code === 'Space')) return splashStart();
   if (state === 'menu') {
     if (e.code === 'Enter' || e.code === 'Space') startRace();
     const i = WORLD_ORDER.indexOf(worldId);
@@ -937,9 +994,9 @@ document.addEventListener('pointerdown', () => sfx.init(), { once: true });
 
 loadWorld(worldId);
 buildMenu();
-setState(account.mode || params.has('guest') ? 'menu' : 'login');
+setState(account.mode || params.has('guest') ? 'splash' : 'login');
 if (account.mode === 'cloud') signIn(store, WORLD_ORDER).then(afterSignIn).catch(() => { account.mode = 'guest'; renderWho(); });
-if (emailEnabled) emailSession(store, WORLD_ORDER).then((a) => { if (a) { afterSignIn(); if (state === 'login') setState('menu'); } }).catch(() => {});
+if (emailEnabled) emailSession(store, WORLD_ORDER).then((a) => { if (a) { afterSignIn(); if (state === 'login') setState('splash'); } }).catch(() => {});
 hideLoading();
 frame();
 if (params.get('room') && netAvailable()) { if (!online()) setMode('online'); joinRoom(params.get('room')); }

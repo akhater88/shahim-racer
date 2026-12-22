@@ -11,15 +11,15 @@ function makeSky(S) {
     uniforms: {
       top: { value: new THREE.Color(S.top) }, horizon: { value: new THREE.Color(S.horizon) }, bottom: { value: new THREE.Color(S.bottom) },
       sunColor: { value: new THREE.Color(S.sun) }, sunDir: { value: new THREE.Vector3(...S.sunDir).normalize() }, sunSize: { value: S.sunSize },
-      glow: { value: S.glow ?? 0.08 }, haze: { value: new THREE.Color(S.haze || S.horizon) },
+      glow: { value: S.glow ?? 0.08 }, sunI: { value: S.sunI ?? 2.5 }, haze: { value: new THREE.Color(S.haze || S.horizon) },
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
-    fragmentShader: `uniform vec3 top, horizon, bottom, sunColor, sunDir, haze; uniform float sunSize, glow; varying vec3 vDir;
+    fragmentShader: `uniform vec3 top, horizon, bottom, sunColor, sunDir, haze; uniform float sunSize, glow, sunI; varying vec3 vDir;
       void main(){ vec3 d = normalize(vDir); float h = d.y;
         vec3 col = h > 0.0 ? mix(horizon, top, pow(clamp(h,0.0,1.0), 0.38)) : mix(horizon, bottom, pow(clamp(-h,0.0,1.0), 0.35));
         float s = dot(d, normalize(sunDir));
         col = mix(col, haze, glow * 0.6 * pow(max(s, 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.5, h)));
-        col += sunColor * (smoothstep(1.0 - sunSize, 1.0 - sunSize * 0.55, s) * 2.5 + pow(max(s, 0.0), 24.0) * 0.35 + pow(max(s,0.0), 6.0) * glow);
+        col += sunColor * (smoothstep(1.0 - sunSize, 1.0 - sunSize * 0.55, s) * sunI + pow(max(s, 0.0), 24.0) * 0.35 * sunI / 2.5 + pow(max(s,0.0), 6.0) * glow);
         gl_FragColor = vec4(col, 1.0); }`,
   });
   const m = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), mat);
@@ -35,6 +35,7 @@ export function buildEnvironment(world, track, scene, quality) {
   scene.background = new THREE.Color(W.sky.bottom);
   scene.fog = new THREE.Fog(W.fog.color, W.fog.near, W.fog.far * (W.id === 'underwater' ? 1 : 1.3));
   const sky = makeSky(W.sky); G.add(sky);
+  env.sky = sky;
   env.updaters.push((dt, t, cam) => sky.position.copy(cam.position));
 
   // Lights

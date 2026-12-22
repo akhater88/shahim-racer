@@ -6,7 +6,7 @@ export const WORLDS = {
     card: 'linear-gradient(160deg,#ffb36b 0%,#ff6f91 45%,#3fa9f5 100%)',
     track: { R: 260, radial: [[2, 0.22, 0.4], [3, 0.1, 1.7], [5, 0.035, 0.2]], height: [[2, 2.5, 1.0], [3, 1.6, 0.3]], base: 6.5, width: 15, seed: 11 },
     // vivid pink -> orange sunset with a big soft sun on the horizon
-    sky: { top: '#c2449a', horizon: '#ffb36a', bottom: '#ff9a7a', sun: '#fff0c2', sunDir: [0.42, 0.075, -0.9], sunSize: 0.0065, glow: 0.55, haze: '#ff7fa8' },
+    sky: { top: '#c2449a', horizon: '#ffb36a', bottom: '#ff9a7a', sun: '#ffe0a8', sunDir: [0.42, 0.075, -0.9], sunSize: 0.012, sunI: 0.75, glow: 0.3, haze: '#ff7fa8' },
     fog: { color: '#ffb08e', near: 320, far: 1700 },
     light: { hemiSky: '#ffc3d6', hemiGround: '#f5a46e', hemi: 1.0, sun: '#ffcf9e', sunI: 2.5, ambient: 0.18 },
     exposure: 1.08, bloom: { strength: 0.42, radius: 0.4, threshold: 0.95 },

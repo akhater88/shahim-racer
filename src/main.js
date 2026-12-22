@@ -19,6 +19,8 @@ import { Rival, RIVALS, ELIM_RIVALS, resolveContacts } from './rivals.js';
 import { account, cloud, signIn, playGuest, signOut, saveProfile, emailEnabled, sendEmailCode, verifyEmailCode, emailSession } from './account.js';
 import { CARS, carBars, PAINTS, ACCENTS, RIMS, WINGS, loadCustom, saveCustom } from './cars.js';
 import { damp, clamp, formatTime, isTouch, timeUniform } from './util.js';
+import '@fontsource/orbitron/700.css';
+import '@fontsource/orbitron/900.css';
 import { NetRoom, netAvailable, randomCode, sampleRemote } from './net.js';
 
 const $ = (id) => document.getElementById(id);
@@ -308,7 +310,12 @@ function toast(text, color = '#fff') {
   t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1300);
 }
-function updateBestLabel() { const r = store.get(worldId); $('bestlap').textContent = formatTime(r.bestLap); }
+// HUD clock: MM:SS:mmm
+const hudTime = (t) => { if (t == null || !isFinite(t)) return '--:--:---'; const ms = Math.floor(t * 1000); return `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}:${String(ms % 1000).padStart(3, '0')}`; };
+const MPH = 0.621, GAUGE_MAX_MPH = 200;
+const gaugeSegs = [...document.querySelectorAll('#gsegs i')];
+let litSegs = -1;
+function updateBestLabel() { const r = store.get(worldId); $('bestlap').textContent = hudTime(r.bestLap); }
 let hudSpeed = -1;
 function updateHud() {
   const tp = Math.round(car.tire * 100);
@@ -330,15 +337,17 @@ function updateHud() {
     el.querySelector('i').textContent = `${al.length} LEFT`;
     el.classList.toggle('danger', !!danger);
   }
-  $('time').textContent = formatTime(playerTotal ?? raceTime);
-  $('laptime').textContent = formatTime(playerTotal != null ? lapTimes[lapTimes.length - 1] : raceTime - lapStart);
+  $('time').textContent = hudTime(playerTotal ?? raceTime);
+  $('laptime').textContent = hudTime(playerTotal != null ? lapTimes[lapTimes.length - 1] : raceTime - lapStart);
   const gtxt = gearbox.gear ? String(gearbox.gear) : 'N';
   if ($('gear').textContent !== gtxt) $('gear').textContent = gtxt;
-  const r01 = clamp((gearbox.rpm - 900) / 7400, 0, 1);
-  $('rpmbar').style.width = `${8 + r01 * 92}%`; $('rpmtxt').textContent = `${Math.round(gearbox.rpm / 100) * 100} RPM`;
-  $('rpmbar').parentElement.classList.toggle('redline', gearbox.rpm > 7700);
-  const sp = Math.round(car.speedKmh);
-  if (sp !== hudSpeed) { hudSpeed = sp; $('speed').textContent = sp; $('speedbar').style.width = `${clamp(car.v / CONFIG.car.boostSpeed, 0, 1) * 100}%`; }
+  const sp = Math.round(car.speedKmh * MPH); // the one speed readout, in MPH
+  if (sp !== hudSpeed) {
+    hudSpeed = sp; $('speed').textContent = sp;
+    const lit = Math.round(clamp(sp / GAUGE_MAX_MPH, 0, 1) * gaugeSegs.length);
+    if (lit !== litSegs) { litSegs = lit; gaugeSegs.forEach((el, i) => el.classList.toggle('on', i < lit)); }
+  }
+  $('gauge').classList.toggle('redline', gearbox.rpm > 7700);
   const db = $('driftbar'), wrap = db.parentElement;
   wrap.classList.toggle('on', car.drift);
   if (car.drift) { const c = BOOST_COLORS[car.driftTier]; db.style.width = `${clamp(car.charge / 2.4, 0, 1) * 100}%`; db.style.background = c; db.style.color = c; }
@@ -895,6 +904,10 @@ let prevState = 'race';
 input.onPause = pauseToggle;
 input.bindTouch($('touch'));
 $('pauseBtn').onclick = pauseToggle;
+const renderSound = () => { $('soundBtn').textContent = sfx.muted ? '🔇' : '🔊'; $('soundBtn').classList.toggle('off', sfx.muted); };
+$('soundBtn').onclick = () => { sfx.init(); sfx.setMuted(!sfx.muted); $('muteChk').checked = sfx.muted; renderSound(); };
+const goMenu = () => { netGrid = null; netPaused = false; clearRemotes(); resetRace(); buildMenu(); setState('menu'); sfx.engine(0, false); };
+$('exitBtn').onclick = goMenu;
 $('resumeBtn').onclick = pauseToggle;
 $('restartBtn').onclick = () => { if (online()) return pauseToggle(); startRace(); };
 $('quitBtn').onclick = () => { netGrid = null; clearRemotes(); resetRace(); buildMenu(); setState('menu'); };
@@ -905,10 +918,11 @@ const ag = $('autoGas');
 ag.checked = localStorage.getItem('autogas') ? localStorage.getItem('autogas') === '1' : touch;
 const applyAutoGas = () => { input.autoGas = ag.checked; document.body.classList.toggle('autogas', ag.checked); localStorage.setItem('autogas', ag.checked ? '1' : '0'); };
 ag.onchange = applyAutoGas; applyAutoGas();
-const mc = $('muteChk'); mc.checked = sfx.muted; mc.onchange = () => sfx.setMuted(mc.checked);
+const mc = $('muteChk'); mc.checked = sfx.muted; mc.onchange = () => { sfx.setMuted(mc.checked); renderSound(); }; renderSound();
 const gc = $('ghostChk'); gc.checked = localStorage.getItem('ghost') !== '0'; showGhost = gc.checked;
 gc.onchange = () => { showGhost = gc.checked; localStorage.setItem('ghost', gc.checked ? '1' : '0'); };
 if (touch) $('help').classList.add('hidden');
+document.body.classList.toggle('touchui', touch);
 addEventListener('keydown', (e) => {
   if (state === 'menu') {
     if (e.code === 'Enter' || e.code === 'Space') startRace();

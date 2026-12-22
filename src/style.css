@@ -95,19 +95,15 @@ kbd { display: inline-block; padding: 2px 7px; border-radius: 6px; background: r
   .wcard { min-height: 78px; padding: 10px 12px; } .wcard h3 { font-size: 17px; } .wcard p { display: none; }
   .help { display: none; }
   .speed { font-size: 44px; }
-  .hud-tr { display: none; }
   .big { font-size: 22px; }
 }
 @media (max-height: 500px) {
   .wcard { min-height: 58px; padding: 8px 10px; border-radius: 12px; } .wcard p { display: none; } .wcard h3 { font-size: 14px; } .wcard .best { font-size: 9px; }
   .logo span { font-size: 40px; } .logo { margin-bottom: 10px; } .worlds { grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
   .speed { font-size: 40px; } .tbtn { width: 70px; height: 70px; }
-  .hud-tr { display: none; }
 }
 
-.hud-tl { display: flex; gap: 18px; }
 .big.pos { font-size: 34px; color: var(--accent2); }
-.board { position: absolute; left: max(14px, env(safe-area-inset-left)); top: calc(max(14px, env(safe-area-inset-top)) + 84px); padding: 8px 10px; min-width: 130px; font-size: 13px; font-weight: 700; }
 .board div { display: flex; gap: 8px; padding: 2px 4px; border-radius: 6px; opacity: 0.85; }
 .board div b { width: 14px; opacity: 0.6; }
 .board div.me { background: var(--accent); opacity: 1; }
@@ -260,3 +256,61 @@ kbd { display: inline-block; padding: 2px 7px; border-radius: 6px; background: r
 .tbtn.nitro { width: 64px; height: 64px; font-size: 12px; letter-spacing: 0.08em; border-color: #3df2ff; color: #3df2ff; }
 #touch .tr { position: relative; }
 #touch .tbtn.nitro { position: absolute; right: 3px; bottom: calc(100% + 12px); }
+
+/* ---------- HUD v2: time top-left, gauge bottom-right, sound + exit top-right ---------- */
+.orb { font-family: 'Orbitron', ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.hud-tl { padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.timer { display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 12px; border-radius: 999px; background: rgba(8, 8, 16, 0.55); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 6px 20px rgba(0,0,0,0.25); }
+.timer .flag { width: 26px; height: 26px; filter: drop-shadow(0 0 6px rgba(255,255,255,0.4)); }
+.timer .tlbl { font-weight: 800; font-size: 16px; opacity: 0.9; }
+.timer b { font-size: 24px; font-weight: 700; text-shadow: 0 0 12px rgba(255,255,255,0.35); }
+.poslap { display: flex; gap: 14px; padding: 4px 14px; border-radius: 999px; background: rgba(8, 8, 16, 0.42); font-size: 13px; }
+.poslap .pl { display: flex; align-items: baseline; gap: 5px; }
+.poslap em { font-style: normal; font-size: 10px; letter-spacing: 0.15em; opacity: 0.7; font-weight: 800; }
+.poslap b { font-size: 18px; color: var(--accent2); } .poslap small { font-size: 12px; opacity: 0.7; }
+.board { position: static; padding: 6px 8px; min-width: 130px; font-size: 12px; font-weight: 700; border-radius: 12px; background: rgba(8, 8, 16, 0.42); }
+.hud-tc { background: none; padding: 0; min-width: 0; }
+.hud-tc .elimbar:not(.hidden) { padding: 6px 14px; border-radius: 999px; background: rgba(8,8,16,0.55); }
+.hud-tr { right: max(14px, env(safe-area-inset-right)); padding: 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.hbtns { display: flex; gap: 8px; pointer-events: auto; }
+.hbtn { height: 42px; min-width: 42px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.22); background: rgba(8, 8, 16, 0.55); color: #fff; font: 800 15px/1 var(--font); cursor: pointer; }
+.hbtn.off { opacity: 0.6; }
+.hbtn.exit { padding: 0 18px; font-size: 16px; }
+.hbtn:hover { background: rgba(255,255,255,0.16); }
+.laprows { padding: 6px 12px; border-radius: 12px; background: rgba(8, 8, 16, 0.42); font-size: 12px; }
+.laprows div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.laprows span { font-size: 10px; letter-spacing: 0.15em; opacity: 0.7; font-weight: 800; }
+.laprows b { font-size: 13px; font-weight: 700; }
+
+/* angular trapezoid speedometer: the panel is opaque so nothing shows through behind the one live number */
+.gauge { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 330px; filter: drop-shadow(0 10px 24px rgba(0,0,0,0.45)); }
+.gpanel { position: relative; padding: 14px 26px 12px 44px; background: linear-gradient(180deg, #1b1830, #0d0b1a); clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%); border-top: 2px solid rgba(255,255,255,0.25); }
+.gpanel::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,47,214,0.12)); pointer-events: none; }
+.gsegs { display: flex; gap: 3px; height: 16px; margin-bottom: 6px; transform: skewX(-24deg); }
+.gsegs i { flex: 1; background: rgba(255,255,255,0.09); border-radius: 1px; }
+.gsegs i.on { background: hsl(calc(130 - var(--k) * 5.6), 95%, 55%); box-shadow: 0 0 8px hsl(calc(130 - var(--k) * 5.6), 95%, 55%); }
+.gread { display: flex; align-items: baseline; justify-content: flex-end; gap: 8px; line-height: 1; }
+.gread b { font-size: 58px; font-weight: 900; font-style: italic; text-shadow: 0 0 16px rgba(255,255,255,0.35); min-width: 2.2ch; text-align: right; }
+.gread small { font-size: 14px; font-weight: 700; opacity: 0.85; letter-spacing: 0.12em; }
+.gread .gear { margin: 0 auto 0 0; width: 34px; height: 34px; font-size: 16px; border-radius: 8px; align-self: center; }
+.gauge.redline .gsegs i.on:nth-last-child(-n+6) { animation: blink 0.12s steps(2) infinite; }
+.gmeters { margin-top: 6px; display: grid; gap: 3px; }
+.gmeters .nitro, .gmeters .tires { margin-top: 0; font-size: 10px; }
+.gmeters .tires i, .gmeters .nitro i { height: 6px; }
+.gauge .driftwrap { margin: 6px 0 0 auto; width: 70%; }
+
+/* phones: pedals live bottom-right, so the gauge sits top-centre */
+body.touchui .gauge { right: auto; bottom: auto; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); width: 230px !important; }
+body.touchui .gpanel { padding: 7px 14px 6px 30px !important; }
+body.touchui .gread b { font-size: 30px !important; }
+body.touchui .gread .gear { width: 24px; height: 24px; font-size: 12px; }
+body.touchui .gsegs { height: 8px !important; margin-bottom: 3px; }
+body.touchui .hud-tc { top: 104px; }
+body.touchui #toast { top: 44%; }
+body.touchui .gauge .driftwrap { width: 60%; margin: 3px auto 0; }
+body.touchui .nitro .key { display: none; }
+@media (max-width: 760px), (max-height: 500px) {
+  .timer { padding: 5px 12px 5px 8px; } .timer b { font-size: 17px; } .timer .tlbl { font-size: 13px; } .timer .flag { width: 20px; height: 20px; }
+  .laprows { display: none; } .hbtn { height: 34px; min-width: 34px; font-size: 13px; } .hbtn.exit { padding: 0 12px; }
+  .gauge { width: 250px; } .gread b { font-size: 40px; } .gpanel { padding: 10px 18px 8px 34px; } .gsegs { height: 11px; }
+}

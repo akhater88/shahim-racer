@@ -16,28 +16,33 @@
   <div id="vignette"></div>
 
   <div id="hud" class="hidden">
-    <div class="hud-tl glass">
-      <div class="col"><div class="lbl">POS</div><div class="big pos"><span id="pos">6</span><small>/<span id="posn">6</span></small></div></div>
-      <div class="col"><div class="lbl">LAP</div><div class="big"><span id="lap">1</span><small id="lapn">/3</small></div></div>
+    <div class="hud-tl">
+      <div class="timer"><svg class="flag" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20" stroke="#fff" stroke-width="2"/><rect x="5" y="3" width="16" height="11" fill="#fff"/><path fill="#111" d="M5 3h4v3.7H5zM13 3h4v3.7h-4zM9 6.7h4v3.6H9zM17 6.7h4v3.6h-4zM5 10.3h4V14H5zM13 10.3h4V14h-4z"/></svg><span class="tlbl">الوقت</span><b id="time" class="orb">00:00:000</b></div>
+      <div class="poslap"><span class="pl"><em>POS</em><b id="pos" class="orb">6</b><small class="orb">/<span id="posn">6</span></small></span><span class="pl"><em>LAP</em><b id="lap" class="orb">1</b><small id="lapn" class="orb">/3</small></span></div>
+      <div id="board" class="board"></div>
     </div>
-    <div id="board" class="board glass"></div>
-    <div class="hud-tc glass">
-      <div class="lbl">TIME</div><div class="mono big" id="time">0:00.000</div>
-      <div class="split mono" id="split"></div>
-      <div id="elim" class="elimbar hidden"><span>NEXT OUT</span><b class="mono">25.0s</b><i>20 LEFT</i></div>
+    <div class="hud-tc">
+      <div class="split orb" id="split"></div>
+      <div id="elim" class="elimbar hidden"><span>NEXT OUT</span><b class="orb">25.0s</b><i>20 LEFT</i></div>
     </div>
-    <div class="hud-tr glass">
-      <div class="row"><span class="lbl">LAP</span><span class="mono" id="laptime">0:00.000</span></div>
-      <div class="row"><span class="lbl">BEST</span><span class="mono" id="bestlap">--:--.---</span></div>
+    <div class="hud-tr">
+      <div class="hbtns">
+        <button id="pauseBtn" class="hbtn" aria-label="Pause">❚❚</button>
+        <button id="soundBtn" class="hbtn" aria-label="Sound on or off">🔊</button>
+        <button id="exitBtn" class="hbtn exit">خروج</button>
+      </div>
+      <div class="laprows"><div><span>LAP</span><b class="orb" id="laptime">00:00:000</b></div><div><span>BEST</span><b class="orb" id="bestlap">--:--:---</b></div></div>
     </div>
-    <button id="pauseBtn" class="icon-btn glass" aria-label="Pause">❚❚</button>
-    <div class="hud-bc">
-      <div class="speed"><span id="gear" class="gear">N</span><span id="speed" class="mono">0</span><small>KM/H</small></div>
-      <div class="rpm"><div id="rpmbar"></div><span id="rpmtxt" class="mono">1000 RPM</span></div>
-      <div class="bar"><div id="speedbar"></div></div>
+    <div class="gauge" id="gauge">
+      <div class="gpanel">
+        <div class="gsegs" id="gsegs"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i><i style="--k:6"></i><i style="--k:7"></i><i style="--k:8"></i><i style="--k:9"></i><i style="--k:10"></i><i style="--k:11"></i><i style="--k:12"></i><i style="--k:13"></i><i style="--k:14"></i><i style="--k:15"></i><i style="--k:16"></i><i style="--k:17"></i><i style="--k:18"></i><i style="--k:19"></i><i style="--k:20"></i><i style="--k:21"></i><i style="--k:22"></i><i style="--k:23"></i></div>
+        <div class="gread"><span id="gear" class="gear orb">N</span><b id="speed" class="orb">0</b><small class="orb">MPH</small></div>
+        <div class="gmeters">
+          <div id="nitrow" class="nitro"><span>NITRO</span><i><b id="nitrobar"></b></i><em class="key">N</em></div>
+          <div id="tires" class="tires"><span>TIRES</span><i><b id="tirebar"></b></i><em id="tirepct" class="orb">100%</em></div>
+        </div>
+      </div>
       <div class="driftwrap"><div id="driftbar"></div></div>
-      <div id="nitrow" class="nitro"><span>NITRO</span><i><b id="nitrobar"></b></i><em class="key">N</em></div>
-      <div id="tires" class="tires"><span>TIRES</span><i><b id="tirebar"></b></i><em id="tirepct" class="mono">100%</em></div>
     </div>
     <div id="toast"></div>
     <div id="pitmsg" class="pitmsg hidden">PIT STOP</div>
@@ -103,7 +108,7 @@
         <label class="toggle"><input type="checkbox" id="ghostChk" checked /> <span>Ghost</span></label>
       </div>
       <div class="help" id="help">
-        <span><kbd>←</kbd><kbd>→</kbd> steer</span><span><kbd>↑</kbd> gas</span><span><kbd>↓</kbd> brake</span><span><kbd>Space</kbd> hold to drift, release to boost</span><span><kbd>N</kbd> nitro (drifting refills it)</span><span>Pull into the yellow PIT lane below 110 km/h to change tires</span><span><kbd>Esc</kbd> pause</span>
+        <span><kbd>←</kbd><kbd>→</kbd> steer</span><span><kbd>↑</kbd> gas</span><span><kbd>↓</kbd> brake</span><span><kbd>Space</kbd> hold to drift, release to boost</span><span><kbd>N</kbd> nitro (drifting refills it)</span><span>Pull into the yellow PIT lane below 70 MPH to change tires</span><span><kbd>Esc</kbd> pause</span>
       </div>
     </div>
   </div>

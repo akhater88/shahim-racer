@@ -177,7 +177,7 @@ export class Track {
     for (let k = -3; k <= 3; k++) for (let j = 0; j < 4; j++) add(tireGeo, tireMat, 1.2, 0.22 + j * 0.4, k * 12.5 + 4);
     this.group.add(this._place(grp, mid, h + 4.2, 0));
     // entry sign
-    const eTex = canvasTexture(256, 128, (g, w, hh) => { g.fillStyle = '#ffd200'; g.fillRect(0, 0, w, hh); g.fillStyle = '#111'; g.font = '900 64px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PIT ➜', w / 2, hh / 2 - 8); g.font = '700 22px system-ui'; g.fillText('SLOW < 110 KM/H', w / 2, hh - 18); });
+    const eTex = canvasTexture(256, 128, (g, w, hh) => { g.fillStyle = '#ffd200'; g.fillRect(0, 0, w, hh); g.fillStyle = '#111'; g.font = '900 64px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PIT ➜', w / 2, hh / 2 - 8); g.font = '700 22px system-ui'; g.fillText('SLOW < 70 MPH', w / 2, hh - 18); });
     const eg = new THREE.Group();
     const board = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), new THREE.MeshBasicMaterial({ map: eTex, toneMapped: false })); board.position.y = 3.6; board.rotation.y = Math.PI - 0.5; eg.add(board);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.6), dark); post.position.y = 1.8; eg.add(post);
